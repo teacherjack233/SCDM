@@ -1,0 +1,110 @@
+{
+  "common_legacy_cugm": {
+    "epochs": 500,
+    "batch_size": 64,
+    "lr": 0.0001,
+    "hidden_dim": 200,
+    "latent_dim": 100,
+    "legacy_eval_samples": 5000
+  },
+  "spiking_defaults": {
+    "n_steps": 16,
+    "k": 20,
+    "mmd_weight": 1.0,
+    "scheduled_sampling": true,
+    "schedule_start": 0.1,
+    "schedule_end": 0.3
+  },
+  "presets": {
+    "split-mnist-spiking": {
+      "benchmark": "split-mnist",
+      "spiking_objective": "psp_mmd",
+      "legacy_ann_objective": "iwae_elbo",
+      "legacy_ann_n_samples": 50,
+      "legacy_ann_threshold": 35,
+      "spiking_threshold": 0.05
+    },
+    "split-fashion-spiking": {
+      "benchmark": "split-fashion",
+      "spiking_objective": "psp_mmd",
+      "legacy_ann_objective": "iwae_elbo",
+      "legacy_ann_n_samples": 50,
+      "legacy_ann_threshold": 35,
+      "spiking_threshold": 0.05
+    },
+    "cugm-cross-domain": {
+      "benchmark": "cugm-cross-domain",
+      "tasks": ["mnist", "fashion", "inverse-mnist", "inverse-fashion"],
+      "spiking_objective": "psp_mmd",
+      "legacy_ann_threshold": 100,
+      "spiking_threshold": 0.05
+    },
+    "cofmi": {
+      "benchmark": "cofmi",
+      "tasks": ["caltech101", "omniglot", "fashion", "mnist", "inverse-fashion"],
+      "spiking_objective": "psp_mmd",
+      "legacy_ann_threshold": 100,
+      "spiking_threshold": 0.05
+    },
+    "cofmi-4": {
+      "benchmark": "cofmi-4",
+      "tasks": ["mnist", "fashion", "caltech101", "omniglot"],
+      "spiking_objective": "psp_mmd",
+      "legacy_ann_threshold": 100,
+      "spiking_threshold": 0.05
+    },
+    "msfir": {
+      "benchmark": "msfir",
+      "tasks": ["mnist32", "svhn", "fashion32", "inverse-fashion32", "rotated-mnist32"],
+      "backbone": "conv32",
+      "image_channels": 3,
+      "image_size": 32,
+      "spiking_objective": "psp_mmd",
+      "legacy_ann_threshold": 80,
+      "spiking_threshold": 0.02,
+      "dynamic_binarization": false
+    },
+    "msfir-legacy": {
+      "benchmark": "msfir-legacy",
+      "tasks": ["mnist32", "svhn", "fashion32", "inverse-fashion32", "inverse-mnist32"],
+      "backbone": "conv32",
+      "image_channels": 3,
+      "image_size": 32,
+      "spiking_objective": "psp_mmd",
+      "legacy_ann_threshold": 80,
+      "spiking_threshold": 0.02,
+      "dynamic_binarization": false
+    },
+    "msfir-cifar": {
+      "benchmark": "msfir-cifar",
+      "tasks": ["mnist32", "svhn", "fashion32", "inverse-fashion32", "inverse-mnist32", "cifar10"],
+      "backbone": "conv32",
+      "image_channels": 3,
+      "image_size": 32,
+      "spiking_objective": "psp_mmd",
+      "legacy_ann_threshold": 80,
+      "spiking_threshold": 0.02,
+      "dynamic_binarization": false
+    },
+    "cifar10": {
+      "benchmark": "cifar10",
+      "tasks": ["cifar10"],
+      "backbone": "conv32",
+      "image_channels": 3,
+      "image_size": 32,
+      "spiking_objective": "psp_mmd",
+      "spiking_threshold": 0.02,
+      "dynamic_binarization": false
+    },
+    "split-cifar10": {
+      "benchmark": "split-cifar10",
+      "tasks": ["cifar10-0-1", "cifar10-2-3", "cifar10-4-5", "cifar10-6-7", "cifar10-8-9"],
+      "backbone": "conv32",
+      "image_channels": 3,
+      "image_size": 32,
+      "spiking_objective": "psp_mmd",
+      "spiking_threshold": 0.02,
+      "dynamic_binarization": false
+    }
+  }
+}
