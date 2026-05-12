@@ -92,8 +92,11 @@ python train.py --preset split-mnist-spiking --epochs 1 --batch-size 8 --device 
 
 ## Outputs
 
-Each run writes `resolved_config.json`, `evaluation.json`, and
-`expansion_history.json` under `--output-dir`.
+Each run writes `resolved_config.json`, `evaluation.json`,
+`expansion_history.json`, and an append-only JSONL node expansion log
+`expansion.log` under `--output-dir`. The log records run start/end, every
+base/specific node creation event, novelty scores, edge weights, reference
+bound updates, and checkpoint paths.
 
 By default, training writes readable `.pth` checkpoints under
 `<output-dir>/checkpoints` every 25 epochs, at each task completion, and once at
@@ -111,6 +114,7 @@ Checkpoint options:
 python train.py --preset cofmi --checkpoint-every 25 --download
 python train.py --preset cofmi --checkpoint-dir runs/cofmi/checkpoints --run-name cofmi-scdm --download
 python train.py --preset cofmi --checkpoint-every 0 --download
+python train.py --preset cofmi --expansion-log runs/cofmi/expansion.log --download
 ```
 
 ## Evaluation Scale

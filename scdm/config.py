@@ -55,6 +55,7 @@ class SpikingTrainConfig:
     visualization_samples: int = 16
     checkpoint_dir: str = ""
     checkpoint_every: int = 0
+    expansion_log_path: str = ""
     run_name: str = ""
     device: str = "cuda"
     seed: int = 123

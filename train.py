@@ -18,7 +18,12 @@ from scdm import (
     build_benchmark,
     get_preset,
 )
-from scdm.training import evaluate_lifelong, save_training_checkpoint, train_lifelong
+from scdm.training import (
+    evaluate_lifelong,
+    log_expansion_event,
+    save_training_checkpoint,
+    train_lifelong,
+)
 
 
 def _optional_bool(parser: argparse.ArgumentParser, name: str, dest: str, help_text: str) -> None:
@@ -82,6 +87,11 @@ def parse_args() -> argparse.Namespace:
         "--run-name",
         default=None,
         help="Readable prefix for checkpoint filenames. Defaults to the preset name.",
+    )
+    parser.add_argument(
+        "--expansion-log",
+        default=None,
+        help="JSONL log for node creation/expansion events. Defaults to <output-dir>/expansion.log.",
     )
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--seed", type=int, default=123)
@@ -192,6 +202,7 @@ def main() -> None:
         visualization_samples=args.visualization_samples,
         checkpoint_dir=args.checkpoint_dir or str(Path(output_dir) / "checkpoints"),
         checkpoint_every=args.checkpoint_every,
+        expansion_log_path=args.expansion_log or str(Path(output_dir) / "expansion.log"),
         run_name=args.run_name or preset.name,
         device=args.device,
         seed=args.seed,
@@ -274,6 +285,13 @@ def main() -> None:
         stage="final",
         history=history,
     )
+    if final_checkpoint is not None:
+        log_expansion_event(
+            train_config,
+            "checkpoint_saved",
+            stage="final",
+            path=final_checkpoint,
+        )
     (out_dir / "evaluation.json").write_text(
         json.dumps(_json_ready(results), indent=2),
         encoding="utf-8",
@@ -296,6 +314,8 @@ def main() -> None:
         print(f"{task_name}: {compact}")
     print(f"\nsaved evaluation to {out_dir / 'evaluation.json'}")
     print(f"saved expansion history to {out_dir / 'expansion_history.json'}")
+    if train_config.expansion_log_path:
+        print(f"saved expansion log to {train_config.expansion_log_path}")
     if final_checkpoint is not None:
         print(f"saved final checkpoint to {final_checkpoint}")
 

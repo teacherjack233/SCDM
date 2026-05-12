@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
@@ -217,3 +219,55 @@ def test_training_writes_readable_checkpoints(tmp_path) -> None:
     assert "smoke-run-task01-tiny-task-epoch0001.pth" in checkpoint_names
     assert "smoke-run-task01-tiny-task-complete-epoch0001.pth" in checkpoint_names
     assert all((tmp_path / name).stat().st_size > 0 for name in checkpoint_names)
+
+
+def test_training_logs_node_expansion_process(tmp_path) -> None:
+    torch.manual_seed(7)
+    task_a = torch.rand(6, 16)
+    task_b = torch.rand(6, 16)
+    tasks = [
+        TaskBundle("alpha task", _loader(task_a), _loader(task_a)),
+        TaskBundle("beta task", _loader(task_b), _loader(task_b)),
+    ]
+    log_path = tmp_path / "expansion.log"
+    config = SpikingTrainConfig(
+        epochs=1,
+        batch_size=3,
+        lr=1e-3,
+        threshold=100.0,
+        device="cpu",
+        log_every=0,
+        output_dir="",
+        max_probe_batches=1,
+        scheduled_sampling=False,
+        checkpoint_dir=str(tmp_path / "checkpoints"),
+        checkpoint_every=1,
+        expansion_log_path=str(log_path),
+        run_name="logged run",
+    )
+    graph = SpikingDynamicExpansionGraph(
+        SpikingModelConfig(input_dim=16, hidden_dim=8, latent_dim=4, n_steps=4, k=3)
+    )
+
+    train_lifelong(graph, tasks, config)
+
+    records = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+    events = [record["event"] for record in records]
+    assert events[0] == "run_start"
+    assert events[-1] == "run_complete"
+    assert events.count("node_created") == 2
+    assert events.count("reference_bound_updated") == 2
+    assert events.count("task_complete") == 2
+    assert any(
+        record["event"] == "node_created"
+        and record["task_name"] == "beta task"
+        and record["node_kind"] == "specific"
+        and record["edge_weights"]
+        for record in records
+    )
+    assert any(
+        record["event"] == "checkpoint_saved"
+        and record["stage"] == "complete"
+        and record["path"].endswith("logged-run-task02-beta-task-complete-epoch0001.pth")
+        for record in records
+    )

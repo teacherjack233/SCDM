@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import json
 import math
 import random
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Any, Callable, Iterable
 
 import torch
 from torch import nn
@@ -34,6 +36,35 @@ class SpikingTaskHistory:
 def _safe_slug(value: str) -> str:
     slug = re.sub(r"[^A-Za-z0-9_.-]+", "-", value).strip("-")
     return slug or "run"
+
+
+def _json_ready(value: Any) -> Any:
+    if isinstance(value, torch.Tensor):
+        return value.detach().cpu().tolist()
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, dict):
+        return {str(key): _json_ready(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_ready(item) for item in value]
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    return value
+
+
+def log_expansion_event(config: SpikingTrainConfig, event: str, **payload: Any) -> Path | None:
+    if not config.expansion_log_path:
+        return None
+    path = Path(config.expansion_log_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "time": datetime.now(timezone.utc).isoformat(),
+        "event": event,
+        **payload,
+    }
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(_json_ready(record), ensure_ascii=False) + "\n")
+    return path
 
 
 def _checkpoint_name(
@@ -267,6 +298,19 @@ def train_lifelong(
     device = torch.device(config.device if torch.cuda.is_available() else "cpu")
     model.to(device)
     history: list[SpikingTaskHistory] = []
+    if config.expansion_log_path:
+        log_path = Path(config.expansion_log_path)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text("", encoding="utf-8")
+    log_expansion_event(
+        config,
+        "run_start",
+        run_name=config.run_name,
+        task_count=len(tasks),
+        task_names=[task.name for task in tasks],
+        checkpoint_dir=config.checkpoint_dir,
+        checkpoint_every=config.checkpoint_every,
+    )
 
     for task_id, task in enumerate(tasks, start=1):
         node, decision = model.add_task_node(
@@ -289,6 +333,18 @@ def train_lifelong(
                 + " weights="
                 + ", ".join(f"{value:.4f}" for value in decision.weights.tolist())
             )
+        log_expansion_event(
+            config,
+            "node_created",
+            task_id=task_id,
+            task_name=task.name,
+            node_name=getattr(node, "name", str(task_id)),
+            node_kind=decision.kind,
+            threshold=decision.threshold,
+            novelty_scores=decision.scores,
+            edge_weights=decision.weights,
+            adjacency=model.adjacency.detach().cpu(),
+        )
 
         def checkpoint_epoch(epoch: int) -> None:
             path = save_training_checkpoint(
@@ -302,6 +358,17 @@ def train_lifelong(
             )
             if path is not None:
                 print(f"  saved spiking checkpoint: {path}")
+                log_expansion_event(
+                    config,
+                    "checkpoint_saved",
+                    task_id=task_id,
+                    task_name=task.name,
+                    node_name=getattr(node, "name", str(task_id)),
+                    node_kind=decision.kind,
+                    epoch=epoch,
+                    stage="epoch",
+                    path=path,
+                )
 
         losses = train_node(
             node,
@@ -317,6 +384,15 @@ def train_lifelong(
             task.train,
             device=device,
             max_batches=config.max_probe_batches,
+        )
+        log_expansion_event(
+            config,
+            "reference_bound_updated",
+            task_id=task_id,
+            task_name=task.name,
+            node_name=getattr(node, "name", str(task_id)),
+            node_kind=decision.kind,
+            reference_bound=reference,
         )
         history.append(
             SpikingTaskHistory(
@@ -340,6 +416,29 @@ def train_lifelong(
         )
         if path is not None:
             print(f"  saved task-complete checkpoint: {path}")
+            log_expansion_event(
+                config,
+                "checkpoint_saved",
+                task_id=task_id,
+                task_name=task.name,
+                node_name=getattr(node, "name", str(task_id)),
+                node_kind=decision.kind,
+                epoch=config.epochs,
+                stage="complete",
+                path=path,
+            )
+        log_expansion_event(
+            config,
+            "task_complete",
+            task_id=task_id,
+            task_name=task.name,
+            node_name=getattr(node, "name", str(task_id)),
+            node_kind=decision.kind,
+            reference_bound=reference,
+            loss_count=len(losses),
+            loss_last=losses[-1] if losses else None,
+        )
+    log_expansion_event(config, "run_complete", node_count=len(model.records))
     return history
 
 
